@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Vraies conversations</title>
+<meta name="description" content="Des questions pour lancer de vraies conversations.">
+<meta name="theme-color" content="#ff8f87">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+@font-face{font-family:Gabarito;src:url(gabarito.woff2) format("woff2");font-weight:400 900;font-display:swap}
+:root{color-scheme:light dark;--c:#ff8f87;--bg:light-dark(var(--c),color-mix(in oklab,var(--c) 34%,#0d0716));--ink:light-dark(#21102e,#fff4ec);--card:light-dark(#fff,#1c1126);--soft:light-dark(#21102e1f,#ffffff24)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.4 Gabarito,"Trebuchet MS",Arial,sans-serif;transition:background .35s;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit;min-height:46px}
+button{border:0;border-radius:99px;background:var(--soft);padding:8px 18px;font-weight:700;cursor:pointer}
+button[aria-pressed=true],.go{background:var(--ink);color:light-dark(#fff,#21102e)}button:disabled{opacity:.4}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}[hidden]{display:none!important}h1,h2,p{margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+main{min-height:100%;max-width:860px;margin:auto;padding:calc(14px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
+header button{white-space:nowrap;flex:none}header{display:flex;justify-content:space-between;align-items:center;gap:10px}h1{font-size:23px;font-weight:800;line-height:1.05}
+.sc{display:flex;gap:8px;overflow-x:auto;padding:4px 16px;margin-inline:-16px;scrollbar-width:none}.sc button{flex:none}
+#card{position:relative;flex:1;min-height:330px;background:var(--card);border-radius:34px;padding:26px 26px 30px;display:flex;flex-direction:column;justify-content:space-between;gap:18px;margin-bottom:26px;touch-action:pan-y}
+#card::after{content:"";position:absolute;left:44px;bottom:-27px;border:14px solid transparent;border-top-color:var(--card);border-left-color:var(--card)}
+#q{font-size:clamp(29px,7.4vw,50px);line-height:1.1;font-weight:700;overflow-wrap:break-word;text-wrap:balance}
+#q.in{animation:i .28s ease-out}@keyframes i{from{opacity:0;transform:translateX(26px)}}
+#rel{font-size:19px;min-height:2.8em}.meta{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#fav{width:50px;height:50px;padding:0;font-size:25px}
+.lv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.lv button{padding:6px 2px;font-size:15px}
+.act{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1.5fr);gap:8px}.act button{min-height:58px;padding:8px 14px}
+</style>
+<main id="play">
+<header><h1>Vraies conversations</h1><button id="open">Mes questions</button></header>
+<div class="sc" id="th" role="group" aria-label="Thème"></div>
+<section id="card"><div class="meta"><span id="tag"></span><button id="fav" aria-pressed="false" aria-label="Garder cette question">♡</button></div>
+<p id="q" aria-live="polite"></p><p id="rel" role="status"></p></section>
+<div class="lv" id="lv" role="group" aria-label="Profondeur"></div>
+<div class="act"><button id="prev" aria-label="Question précédente">←</button><button id="more">Relancer</button><button id="next" class="go">Question suivante</button></div>
+</main>
+<style>
+#mine h2{font-size:32px;font-weight:800;line-height:1.05}#mine form{display:grid;gap:10px;background:var(--card);border-radius:24px;padding:18px}
+.bk{display:flex;flex-wrap:wrap;gap:8px}#mine label{display:grid;gap:4px;font-weight:700}#mine textarea,#mine select{width:100%;border:2px solid var(--ink);border-radius:14px;padding:10px 12px;background:var(--card)}
+.it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px 0;border-top:1px solid var(--soft)}.it p{overflow-wrap:anywhere;font-size:19px}.it span{font-size:15px;display:block}
+</style>
+<main id="mine" hidden>
+<header><h2>Mes questions</h2><button id="back" class="go">Jouer</button></header>
+<p id="msg" role="status">Tes favorites et tes propres questions sont ici.</p>
+<form id="f"><label for="tx">Ajouter une question<textarea id="tx" rows="2" maxlength="220" required></textarea></label><label for="ts">Thème<select id="ts"></select></label><button class="go">Ajouter</button></form>
+<button id="pf">Jouer avec cette liste</button><div id="ls"></div>
+<div class="bk"><button id="exp">Sauvegarder ma liste</button><button id="imp">Restaurer</button><input id="file" type="file" accept=".json,application/json" hidden></div>
+</main>
+<script>
+{
+// Chaque thème : nom, couleur, puis trois listes (léger, curieux, profond)
+const TH=[
+["Premier date","#ff8f87",[
+"Quel est ton dimanche idéal, heure par heure ?","Quelle chanson connais-tu par cœur, à ta grande honte ?","Quel plat pourrais-tu manger toute ta vie ?","Quelle est la chose la plus spontanée que tu aies faite cette année ?","Qu'est-ce qui te fait rire à tous les coups ?","Quel petit luxe t'offres-tu sans culpabiliser ?","Tu gagnes une journée hors du temps demain : on te trouve où ?"],[
+"De quoi peux-tu parler pendant des heures sans te lasser ?","Quelle première impression donnes-tu, et en quoi est-elle fausse ?","Qu'est-ce que tes amis diraient de toi en ton absence ?","Quelle habitude des autres te charme immédiatement ?","Quel détail te met en confiance chez quelqu'un ?","Qu'as-tu appris récemment qui t'a surpris ?","Quel endroit t'a donné envie de tout quitter pour y vivre ?"],[
+"À quoi reconnais-tu que tu peux être toi-même avec quelqu'un ?","Qu'as-tu compris sur toi dans ta dernière relation ?","De quoi es-tu fier sans jamais oser le dire ?","Qu'est-ce qu'on comprend souvent de travers à ton sujet ?","Que cherches-tu en ce moment, vraiment ?","Quand t'es-tu senti le plus vivant ?"]],
+["Couple","#ffb3d1",[
+"Quel est ton souvenir préféré de nos débuts ?","Laquelle de mes manies as-tu fini par aimer ?","Si on partait demain, tu choisirais où ?","Quelle chanson est la nôtre, même si on ne l'a jamais dit ?","Quel repas à deux referais-tu à l'identique ?","Quel surnom ai-je échappé de justesse ?"],[
+"Quand t'es-tu dit pour la première fois que c'était sérieux ?","Que faisons-nous mieux que les autres ?","Quel geste de ma part te touche sans que je le sache ?","Quelle nouvelle tradition devrait-on créer ?","De quoi aimerais-tu qu'on parle plus souvent ?","Qu'as-tu appris à aimer grâce à moi ?","Quel projet un peu fou te tente à deux ?"],[
+"Quand t'es-tu senti le plus soutenu par moi ?","Y a-t-il une chose que tu n'oses pas me demander ?","De quoi as-tu besoin quand tu te refermes ?","Qu'est-ce qui a changé entre nous et que tu aimes ?","Quelle dispute nous a fait grandir ?","À quoi veux-tu que notre vie ressemble dans dix ans ?"]],
+["Amis","#ffd23f",[
+"Quel est notre meilleur souvenir raconté mille fois ?","Qui de nous survivrait le plus longtemps sur une île ?","Quel achat regrettes-tu le plus ?","Quelle est la pire soirée que tu aies adorée ?","Quel métier ferais-tu très mal, mais avec passion ?","Quelle appli devrais-tu supprimer ce soir ?","Quel est ton talent le plus inutile ?"],[
+"Quelle était ta première impression de moi ?","Quel conseil donnes-tu sans jamais le suivre ?","Quelle amitié perdue te manque encore ?","Sur quoi as-tu changé d'avis ces dernières années ?","Dans quel domaine as-tu besoin qu'on te pousse ?","Que fais-tu aujourd'hui qui étonnerait celui que tu étais à 15 ans ?"],[
+"Quand un ami t'a-t-il vraiment aidé, peut-être sans le savoir ?","Qu'est-ce que tu traverses et dont tu parles peu ?","Que voudrais-tu qu'on ose se dire plus souvent ?","Qu'est-ce qui rend une amitié durable, selon toi ?","De quoi as-tu peur de t'éloigner avec le temps ?","Quel merci n'as-tu jamais dit ?"]],
+["Famille","#a5d8ff",[
+"Quelle expression familiale personne d'autre ne comprend ?","Qui est le plus mauvais perdant de la famille ?","Quel plat a le goût de la maison ?","Quelle bêtise n'a jamais été avouée, jusqu'à ce soir ?","Quel objet de famille voudrais-tu sauver ?","Quelles vacances raconte-t-on encore ?"],[
+"De qui as-tu hérité ton caractère ?","Quelle tradition voudrais-tu garder, et laquelle abandonner ?","Quel souvenir avons-nous vécu tous les deux très différemment ?","Qu'as-tu compris de tes parents en grandissant ?","Quelle règle de la maison était absurde ?","Qui dans la famille aimerais-tu connaître mieux ?"],[
+"Qu'aurais-tu aimé qu'on te dise plus tôt ?","Quelle valeur veux-tu transmettre ?","De quoi ne parle-t-on jamais, alors qu'on le pourrait ?","Quand t'es-tu senti le plus proche de nous ?","Que voudrais-tu que je comprenne de ta vie aujourd'hui ?","Quel pardon a compté pour toi ?"]],
+["Grands-parents","#d9b8ff",[
+"À quoi jouais-tu quand tu étais enfant ?","Quelle musique te faisait danser ?","Quelle était ta plus belle tenue ?","Combien coûtait le pain, et qui allait le chercher ?","Quelle bêtise d'école t'a valu une punition ?","Quel plat faisait ta mère ou ton père ?"],[
+"Comment était la maison de ton enfance ?","Comment as-tu rencontré les personnes les plus importantes de ta vie ?","Quel a été ton premier travail ?","Quelle invention a vraiment changé ton quotidien ?","Quel voyage t'a marqué ?","Quel ami de jeunesse n'as-tu jamais oublié ?"],[
+"Quelle décision a changé le cours de ta vie ?","Qu'est-ce qui t'a donné du courage dans les moments durs ?","De quoi es-tu le plus fier ?","Qu'as-tu compris avec l'âge que j'ignore encore ?","Quelle histoire de famille ne doit pas se perdre ?","Que ferais-tu différemment, si c'était à refaire ?"]],
+["Collègues","#8fe3cf",[
+"Quel a été ton tout premier job ?","Café, thé, ou refus de parler avant 10 heures ?","Quelle réunion aurait pu être un silence ?","Quel objet de ton bureau dit tout de toi ?","Quel métier voulais-tu faire à 8 ans ?","Quelle expression de bureau faudrait-il interdire ?"],[
+"Sur quoi aimes-tu qu'on vienne te demander de l'aide ?","Quel projet t'a le plus appris ?","À quel moment de la journée réfléchis-tu le mieux ?","Quel collègue t'a marqué, et pourquoi ?","Qu'est-ce qu'on comprend mal de ton travail ?","Quelle compétence aimerais-tu apprendre cette année ?"],[
+"Quelle erreur professionnelle t'a fait progresser ?","Qu'est-ce qui donne du sens à ton travail ?","De quoi as-tu besoin pour te sentir en confiance dans une équipe ?","Quel choix de carrière referais-tu, et lequel non ?","À quoi reconnais-tu une bonne journée ?","Si l'argent ne comptait pas, que garderais-tu de ton métier ?"]],
+["Soirée","#ff9f43",[
+"D'où connais-tu les gens qui sont ici ?","Quelle est la dernière chose qui t'a fait rire aux larmes ?","Quelle chanson te fait lever de ta chaise ?","Quel fait inutile adores-tu placer ?","Quel est ton pire souvenir de karaoké, réel ou évité ?","Quelle célébrité inviterais-tu ce soir ?","Quel plat ramènes-tu toujours ?"],[
+"Quelle rencontre due au hasard a changé quelque chose pour toi ?","Quelle opinion sans aucun enjeu défends-tu avec rage ?","Quel est le meilleur conseil donné par un inconnu ?","Quelle passion voudrais-tu qu'on te demande de raconter ?","Quel lieu de cette ville faut-il connaître ?","Quel risque t'a porté chance ?"],[
+"Qu'est-ce qui t'occupe l'esprit en ce moment ?","Quel moment de ta vie revivrais-tu juste pour le plaisir ?","Quelle question aimerais-tu qu'on te pose ?","Quand t'es-tu senti vraiment à ta place ?","Qu'as-tu quitté sans regret ?","Pour quoi es-tu reconnaissant cette année ?"]],
+["Sur la route","#6fd3ff",[
+"Quel est le meilleur en-cas d'aire d'autoroute ?","Quelle ville t'a déçu ?","Fenêtre ou couloir, et quelle est ta plaidoirie ?","Quel mot étranger devrait exister en français ?","Quel souvenir de voyage ridicule as-tu rapporté ?","Qui choisit la musique, et de quel droit ?"],[
+"Quel voyage t'a changé ?","Où t'es-tu perdu pour ton plus grand bien ?","Quel repas à l'autre bout du monde te revient encore ?","Où pourrais-tu vivre un an sans hésiter ?","Quelle rencontre de voyage n'as-tu pas oubliée ?","Que fais-tu en voyage que tu n'oses pas chez toi ?"],[
+"Que fuis-tu ou que cherches-tu quand tu pars ?","Où te sens-tu chez toi ?","Quel départ a été le plus difficile ?","Avec qui voudrais-tu refaire un voyage, si tout était possible ?","Qu'est-ce qui te manque le plus quand tu es loin ?","Quel endroit garderais-tu secret ?"]],
+["Enfance","#b8e986",[
+"Quel était ton jeu préféré à la récré ?","Quel dessin animé regarderais-tu encore ce soir ?","De quoi avais-tu peur sans raison ?","Quel goûter te ramène dix ans en arrière ?","Quel mensonge d'enfant a le mieux marché ?","Quel cadeau attendais-tu plus que tout ?"],[
+"Quel adulte t'a pris au sérieux ?","Quel lieu de ton enfance voudrais-tu revoir ?","Quel enfant étais-tu, selon les autres ?","Quelle passion as-tu abandonnée ?","Quelle règle as-tu contournée avec brio ?","Quel livre ou film t'a marqué trop tôt ?"],[
+"Que dirais-tu à l'enfant que tu étais ?","Que penserait-il de toi aujourd'hui ?","Quand as-tu senti que tu devenais adulte ?","Qu'as-tu gardé intact de cette époque ?","Qu'est-ce qui te rassurait ?","De quoi aurais-tu eu besoin, et que tu sais te donner maintenant ?"]],
+["Avenir","#ffc2a1",[
+"Que veux-tu essayer avant la fin du mois ?","Quelle langue aimerais-tu parler demain matin ?","Quel serait le nom de ta maison ?","Quel concert ou spectacle veux-tu voir une fois ?","Quel talent voudrais-tu recevoir par la poste ?","Quelle fête organiserais-tu avec un budget infini ?"],[
+"À quoi ressemble une bonne année pour toi ?","Quel projet repousses-tu, et qu'attends-tu ?","Que ferais-tu d'une année entièrement libre ?","Quelle compétence te servirait toute ta vie ?","Que veux-tu faire moins ?","Quelle vie parallèle aurais-tu pu mener ?"],[
+"Que veux-tu avoir osé à 80 ans ?","Quelle peur te coûte le plus cher ?","Qu'es-tu prêt à sacrifier, et pour quoi ?","Quelle trace aimerais-tu laisser ?","Qu'est-ce que réussir, aujourd'hui, pour toi ?","Que faudrait-il pour que tu commences demain ?"]],
+["Philo","#9db4ff",[
+"Un sandwich coupé en deux, est-ce un ou deux sandwichs ?","Préférerais-tu tout savoir ou tout pouvoir oublier ?","Un robot peut-il être drôle exprès ?","Peut-on s'ennuyer dans un paradis parfait ?","Si tu remplaces toutes les pièces de ton vélo, est-ce encore ton vélo ?","Faut-il finir un livre qu'on n'aime pas ?"],[
+"Préfères-tu une vérité qui blesse ou une illusion heureuse ?","Le hasard existe-t-il, ou manque-t-on d'informations ?","Peut-on être libre et prévisible ?","Est-on la même personne qu'il y a dix ans ?","La beauté est-elle dans les choses ou dans le regard ?","Une bonne action intéressée reste-t-elle bonne ?"],[
+"Le sens de la vie se découvre-t-il ou s'invente-t-il ?","Voudrais-tu connaître la date de ta mort ?","Que doit-on à ceux qui viendront après nous ?","Peut-on tout pardonner ?","Une vie heureuse est-elle forcément une vie réussie ?","Quelle certitude te ferait le plus mal si elle tombait ?"]],
+["Absurde","#f4f06a",[
+"Quel animal ferait le pire notaire ?","De quel objet du quotidien es-tu l'ennemi ?","Quel serait le slogan de ton coude ?","Ta vie est un formulaire : quelle case manque ?","Quel bruit devrait faire un frigo qui s'ouvre ?","Quel légume cache quelque chose ?","Quelle loi inutile ferais-tu voter dès demain ?"],[
+"Tu peux parler aux escaliers : que leur demandes-tu ?","Quel jour de la semaine a le pire caractère ?","Tu ouvres un musée très décevant : qu'y expose-t-on ?","Un pigeon écrit ta biographie : quel est le titre ?","Quel métier existe forcément, mais personne n'en parle ?","Tu es remplacé par un sosie : quel détail le trahit ?"],[
+"Si ta conscience avait une voix off, qui la doublerait ?","Quelle chaise t'a le mieux compris ?","Qu'y a-t-il derrière la dernière porte de l'aéroport ?","De quoi le silence essaie-t-il de nous distraire ?","Si tes regrets étaient des meubles, comment serait ton salon ?","Que ferait ton ombre d'un jour de congé ?"]]
+];
+const LV=["Tout","Léger","Curieux","Profond"];
+const REL=["Raconte la dernière fois que c'est arrivé.","Et toi, tu répondrais quoi à ma place ?","Qu'est-ce qui te fait dire ça ?","Ça a toujours été le cas ?","Donne un exemple précis.","Qui ne serait pas d'accord avec toi ?","Qu'est-ce que ça t'a fait, sur le moment ?","Et si c'était l'inverse ?","Tu l'as déjà dit à quelqu'un ?","Quel détail n'as-tu pas encore raconté ?","Qu'est-ce que ça change pour toi aujourd'hui ?","Encore dix secondes de silence, puis continue."];
+const $=i=>document.getElementById(i),el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
+const base=TH.flatMap(([n,,...l],t)=>l.flatMap((a,d)=>a.map(q=>({q,t,d:d+1}))));
+const key=q=>{let h=5381;for(const c of q)h=(h*33^c.codePointAt(0))>>>0;return h.toString(36)};
+let mode=0,lvl=0,H=[],pos=-1,seen=new Set(),docs=new Map(),lastR=-1; // mode : -2 ma liste, -1 surprise, sinon thème
+const mine=()=>[...docs.values()].filter(d=>d.k==="m").map(d=>({q:d.q,t:d.t,d:0}));
+const favs=()=>[...docs.values()].filter(d=>d.k==="f").map(d=>({q:d.q,t:d.t,d:d.d}));
+const uniq=a=>[...new Map(a.map(x=>[x.q,x])).values()];
+const pool=()=>mode===-2?uniq([...favs(),...mine()]):uniq([...base,...mine()]).filter(x=>(mode<0||x.t===mode)&&(!lvl||!x.d||x.d===lvl));
+const save=()=>{try{localStorage.setItem("conv",JSON.stringify({mode,lvl,H:H.slice(-60),pos:Math.min(pos,59),seen:[...seen]}))}catch{}};
+function draw(anim){
+ const x=H[pos],c=x?TH[x.t][1]:"#ffd23f";document.documentElement.style.setProperty("--c",c);
+ $("q").textContent=x?x.q:"Ta liste est vide. Touche un cœur pour garder une question.";$("rel").textContent="";
+ $("tag").textContent=x?TH[x.t][0]+(x.d?", "+LV[x.d].toLowerCase():", de toi"):"";
+ const f=x&&docs.has("f"+key(x.q));$("fav").textContent=f?"♥":"♡";$("fav").setAttribute("aria-pressed",!!f);$("fav").disabled=$("more").disabled=!x;$("prev").disabled=pos<1;
+ [...$("th").children].forEach(b=>b.setAttribute("aria-pressed",+b.dataset.m===mode));[...$("lv").children].forEach((b,i)=>{b.setAttribute("aria-pressed",i===lvl);b.disabled=mode===-2});
+ if(anim){$("q").classList.remove("in");void $("q").offsetWidth;$("q").classList.add("in")}save();
+}
+function next(){
+ if(pos<H.length-1){pos++;return draw(1)}
+ const p=pool();if(!p.length){H=[];pos=-1;return draw()}
+ let l=p.filter(x=>!seen.has(key(x.q)));if(!l.length){for(const x of p)seen.delete(key(x.q));l=p}
+ if(l.length>1)l=l.filter(x=>x.q!==H[pos]?.q);
+ const x=l[Math.floor(Math.random()*l.length)];seen.add(key(x.q));H.push(x);if(H.length>60)H.shift();pos=H.length-1;draw(1)}
+const fresh=()=>{H=H.slice(0,pos+1);next()};
+const prev=()=>{if(pos>0){pos--;draw(1)}};
+const chip=(t,f)=>{const b=el("button",t);b.addEventListener("click",f);return b};
+$("th").append(...[["Surprise",-1],...TH.map((t,i)=>[t[0],i]),["Ma liste",-2]].map(([n,m])=>{const b=chip(n,()=>{mode=m;fresh();b.scrollIntoView({inline:"center",block:"nearest"})});b.dataset.m=m;return b}));
+$("lv").append(...LV.map((n,i)=>chip(n,()=>{lvl=i;fresh()})));
+$("next").addEventListener("click",next);$("prev").addEventListener("click",prev);
+$("more").addEventListener("click",()=>{let i;do i=Math.floor(Math.random()*REL.length);while(i===lastR);lastR=i;$("rel").textContent=REL[i]});
+let sx=null,sy=0;$("card").addEventListener("pointerdown",e=>{sx=e.clientX;sy=e.clientY});$("card").addEventListener("pointerup",e=>{if(sx===null)return;const d=e.clientX-sx;if(Math.abs(d)>60&&Math.abs(d)>2*Math.abs(e.clientY-sy))d<0?next():prev();sx=null});$("card").addEventListener("pointercancel",()=>sx=null);
+addEventListener("keydown",e=>{if($("play").hidden||e.target.closest(".sc"))return;if(e.key==="ArrowRight")next();if(e.key==="ArrowLeft")prev()});
+const say=t=>$("msg").textContent=t;
+const store=()=>{try{localStorage.setItem("conv-liste",JSON.stringify([...docs]));return true}catch{return false}};
+function put(id,d){docs.set(id,d);if(store())return true;docs.delete(id);say("Impossible d'enregistrer : le stockage du téléphone est plein ou bloqué.");return false}
+function drop(id){docs.delete(id);store();list();draw()}
+$("fav").addEventListener("click",()=>{const x=H[pos],id="f"+key(x.q);if(docs.has(id))return drop(id);const p=put(id,{k:"f",q:x.q,t:x.t,d:x.d});draw();if(!p){$("rel").textContent="Cette question n'a pas pu être gardée. Réessaie."}});
+function list(){const a=[...docs].reverse();$("pf").hidden=!a.length;$("ls").replaceChildren(...a.map(([id,d])=>{const r=el("div",null,"it"),t=el("div");t.append(el("p",d.q),el("span",TH[d.t][0]+(d.k==="m"?", écrite par toi":", favorite")));const b=chip("Retirer",()=>drop(id));b.setAttribute("aria-label","Retirer : "+d.q);r.append(t,b);return r}));if(!a.length)$("ls").append(el("p","Rien pour l'instant."))}
+$("ts").append(...TH.map((t,i)=>{const o=el("option",t[0]);o.value=i;return o}));
+$("f").addEventListener("submit",e=>{e.preventDefault();const q=$("tx").value.trim();if(!q)return;if(put("m"+key(q),{k:"m",q,t:+$("ts").value,d:0})){$("tx").value="";say("Question ajoutée à son thème.")}list()});
+const page=m=>{$("mine").hidden=!m;$("play").hidden=m;if(m)list();scrollTo(0,0)};
+$("open").addEventListener("click",()=>page(true));$("back").addEventListener("click",()=>page(false));$("pf").addEventListener("click",()=>{mode=-2;page(false);fresh()});
+const ok=x=>x&&typeof x.q==="string"&&TH[x.t];
+function start(d){
+ let o=d?.s;if(!o)try{o=JSON.parse(localStorage.getItem("conv"))}catch{}
+ if(o&&Array.isArray(o.H)&&o.H.every(ok)&&o.H.length){mode=o.mode;lvl=o.lvl;H=o.H;pos=Math.min(Math.max(o.pos,0),H.length-1);seen=new Set(o.seen);draw()}
+ else{H=[base.find(x=>x.q.startsWith("Quelle première impression donnes"))];pos=0;seen.add(key(H[0].q));draw()}
+ $("tx").value=d?.tx||"";
+}
+const load=a=>new Map((Array.isArray(a)?a:[]).filter(x=>Array.isArray(x)&&typeof x[0]==="string"&&ok(x[1])&&/^[fm]$/.test(x[1].k)));
+try{docs=load(JSON.parse(localStorage.getItem("conv-liste")))}catch{}
+$("exp").addEventListener("click",()=>{const a=el("a");a.href=URL.createObjectURL(new Blob([JSON.stringify([...docs])],{type:"application/json"}));a.download="mes-questions.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)});
+$("imp").addEventListener("click",()=>$("file").click());
+$("file").addEventListener("change",async()=>{const f=$("file").files[0];$("file").value="";if(!f)return;try{const m=load(JSON.parse(await f.text()));if(!m.size)throw 0;for(const [k,v] of m)docs.set(k,v);say(store()?`${m.size} question${m.size>1?"s restaurées":" restaurée"}.`:"Restauration impossible : stockage plein ou bloqué.");list();draw()}catch{say("Ce fichier n'est pas une sauvegarde de ta liste.")}});
+start();navigator.storage?.persist?.().catch(()=>{});
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+</script></body></html>
